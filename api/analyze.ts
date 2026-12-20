@@ -1,5 +1,5 @@
 import { GoogleGenerativeAI } from '@google/generative-ai';
-import { decodeJpeg, json } from './_lib.js';
+import { decodeJpeg, json, limitAnalysis } from './_lib.js';
 
 const SYSTEM_PROMPT =
   'You are an expert car identifier. Analyze the image and return ONLY a valid JSON object ' +
@@ -17,6 +17,9 @@ export async function POST(req: Request): Promise<Response> {
   const body = (await req.json().catch(() => null)) as { base64?: unknown } | null;
   const image = decodeJpeg(body?.base64);
   if (!image) return json({ error: 'Imagen inválida' }, 400);
+
+  const limited = await limitAnalysis(req);
+  if (limited) return limited;
 
   const model = genAI.getGenerativeModel({
     model: 'gemini-2.5-flash',

@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { BUCKET, decodeJpeg, json, supabase } from './_lib.js';
+import { decodeJpeg, json, photos, sightings } from './_lib.js';
 
 const SPEC_KEYS = ['motor', 'transmision', 'traccion', 'carroceria', 'color', 'pais_origen', 'notas'];
 
@@ -7,23 +7,24 @@ const str = (v: unknown, max = 200) => (typeof v === 'string' ? v.slice(0, max) 
 const num = (v: unknown, min: number, max: number) =>
   typeof v === 'number' && Number.isFinite(v) && v >= min && v <= max ? v : null;
 
-// Filas viejas guardaban la URL pública completa; las nuevas solo la ruta.
-const toPath = (photoUrl: string) => photoUrl.split(`/${BUCKET}/`).pop()!;
-
 export async function GET(): Promise<Response> {
-  const { data, error } = await supabase
-    .from('car_sightings')
-    .select('*')
-    .order('taken_at', { ascending: false });
-  if (error) return json({ error: error.message }, 500);
-  if (!data.length) return json([]);
-
-  const { data: signed, error: signError } = await supabase.storage
-    .from(BUCKET)
-    .createSignedUrls(data.map((s) => toPath(s.photo_url)), 60 * 60);
-  if (signError) return json({ error: signError.message }, 500);
-
-  return json(data.map((s, i) => ({ ...s, photo_url: signed[i]?.signedUrl ?? '' })));
+  try {
+    const { docs } = await sightings.orderBy('taken_at', 'desc').get();
+    const expires = Date.now() + 60 * 60 * 1000;
+    return json(
+      await Promise.all(
+        docs.map(async (d) => {
+          const [photo_url] = await photos
+            .file(d.get('photo_url'))
+            .getSignedUrl({ version: 'v4', action: 'read', expires });
+          return { ...d.data(), id: d.id, photo_url };
+        }),
+      ),
+    );
+  } catch (e) {
+    console.error('GET sightings', e);
+    return json({ error: 'No se pudo cargar el historial. Intenta más tarde.' }, 500);
+  }
 }
 
 export async function POST(req: Request): Promise<Response> {
@@ -42,26 +43,31 @@ export async function POST(req: Request): Promise<Response> {
     SPEC_KEYS.map((k) => [k, str(rawSpecs[k], k === 'notas' ? 2000 : 200)]),
   );
 
-  const path = `${randomUUID()}.jpg`;
-  const { error: uploadError } = await supabase.storage
-    .from(BUCKET)
-    .upload(path, image, { contentType: 'image/jpeg', upsert: false });
-  if (uploadError) return json({ error: uploadError.message }, 500);
-
-  const { error } = await supabase.from('car_sightings').insert({
-    photo_url: path,
-    marca: str(body.marca),
-    modelo: str(body.modelo),
-    año: num(body.año, 1880, 2100),
-    specs,
-    latitude: num(body.latitude, -90, 90),
-    longitude: num(body.longitude, -180, 180),
-    taken_at: takenAt.toISOString(),
-    source,
-  });
-  if (error) {
-    await supabase.storage.from(BUCKET).remove([path]);
-    return json({ error: error.message }, 500);
+  const id = randomUUID();
+  const photo = photos.file(`${id}.jpg`);
+  const sighting = sightings.doc(id);
+  try {
+    await photo.save(image, { contentType: 'image/jpeg', resumable: false });
+    await sighting.create({
+      created_at: new Date().toISOString(),
+      photo_url: photo.name, // ruta dentro del bucket; GET la cambia por una URL firmada
+      marca: str(body.marca),
+      modelo: str(body.modelo),
+      año: num(body.año, 1880, 2100),
+      specs,
+      latitude: num(body.latitude, -90, 90),
+      longitude: num(body.longitude, -180, 180),
+      taken_at: takenAt.toISOString(),
+      source,
+    });
+  } catch (e) {
+    console.error('POST sightings', e);
+    // El error puede llegar con el auto ya guardado (respuesta perdida). Si no se puede
+    // saber, se deja la foto: mejor una suelta que un auto sin foto.
+    const saved = await sighting.get().then((s) => s.exists, () => null);
+    if (saved) return json({ ok: true }, 201);
+    if (saved === false) await photo.delete({ ignoreNotFound: true }).catch(() => {});
+    return json({ error: 'No se pudo guardar el auto. Intenta más tarde.' }, 500);
   }
 
   return json({ ok: true }, 201);

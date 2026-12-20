@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { decodeJpeg, json, photos, sightings } from './_lib.js';
+import { decodeJpeg, json, limitDaily, photos, sightings } from './_lib.js';
 
 const SPEC_KEYS = ['motor', 'transmision', 'traccion', 'carroceria', 'color', 'pais_origen', 'notas'];
 
@@ -42,6 +42,10 @@ export async function POST(req: Request): Promise<Response> {
   const specs = Object.fromEntries(
     SPEC_KEYS.map((k) => [k, str(rawSpecs[k], k === 'notas' ? 2000 : 200)]),
   );
+
+  // ponytail: un guardado que falla también gasta cupo, como un análisis fallido; devolverlo si molesta.
+  const limited = await limitDaily(req, 'saves');
+  if (limited) return limited;
 
   const id = randomUUID();
   const photo = photos.file(`${id}.jpg`);

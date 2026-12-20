@@ -1,4 +1,4 @@
-// Límite diario de análisis: cada uno consume cuota de Gemini. Sin imports, para probarlo solo.
+// Límite diario por persona y total (análisis y guardados). Sin imports, para probarlo solo.
 export const MAX_PER_PERSON = 20;
 export const MAX_TOTAL = 100;
 

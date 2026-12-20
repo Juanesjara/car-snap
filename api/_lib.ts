@@ -22,27 +22,29 @@ export function json(body: unknown, status = 200): Response {
   return Response.json(body, { status, headers: { 'Cache-Control': 'no-store' } });
 }
 
-// Gasta un análisis del día; devuelve la respuesta de rechazo si no quedan.
-// Si el contador falla también rechaza: sin límite, cualquiera gasta la cuota de Gemini.
+const WHAT = { analysis: 'análisis', saves: 'autos guardados' };
+
+// Gasta un análisis o un guardado del día; devuelve la respuesta de rechazo si no quedan.
+// Si el contador falla también rechaza: sin límite, cualquiera gasta la cuota y el espacio.
 // ponytail: "persona" = IP, así que un mismo wifi comparte cupo; usar login si llega a molestar.
-export async function limitAnalysis(req: Request): Promise<Response | null> {
+export async function limitDaily(req: Request, kind: keyof typeof WHAT): Promise<Response | null> {
   // Vercel pone x-real-ip y no deja que el cliente lo falsifique. Se guarda solo un hash.
   const who = createHmac('sha256', account.private_key)
     .update(req.headers.get('x-real-ip') ?? 'sin-ip')
     .digest('hex');
   const day = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Bogota' });
-  const ref = db.doc('limits/analysis');
+  const ref = db.doc(`limits/${kind}`);
   try {
     const result = await db.runTransaction(async (tx) => {
       const next = spend((await tx.get(ref)).data() as Usage | undefined, who, day);
       if (typeof next !== 'string') tx.set(ref, next);
       return next;
     });
-    if (result === 'person') return json({ error: 'Llegaste al límite de análisis de hoy. Vuelve mañana.' }, 429);
-    if (result === 'total') return json({ error: 'La app llegó al límite de análisis de hoy. Vuelve mañana.' }, 429);
+    if (result === 'person') return json({ error: `Llegaste al límite de ${WHAT[kind]} de hoy. Vuelve mañana.` }, 429);
+    if (result === 'total') return json({ error: `La app llegó al límite de ${WHAT[kind]} de hoy. Vuelve mañana.` }, 429);
     return null;
   } catch (e) {
-    console.error('limitAnalysis', e);
+    console.error('limitDaily', kind, e);
     return json({ error: 'No se pudo verificar el límite de uso. Intenta más tarde.' }, 503);
   }
 }

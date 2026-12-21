@@ -8,7 +8,13 @@ const SYSTEM_PROMPT =
   '"transmision": string | null, "traccion": string | null, "carroceria": string | null, ' +
   '"color": string | null, "pais_origen": string | null, "notas": string | null } ' +
   'If you cannot identify the car, return { "error": "No car detected" }. ' +
-  'All string values in Spanish.';
+  'All string values in Spanish. ' +
+  // El modelo lite responde corto si no se le pide detalle.
+  'Be specific and detailed, like a car enthusiast: motor with displacement, cylinders and aspiration ' +
+  '(e.g. "1.6L Turbo 3 cilindros"); transmision with type and number of speeds; traccion with the system ' +
+  'name if known; carroceria with doors; color describing exactly what you see. In "notas" write 1-3 ' +
+  'sentences about what is visible in this specific car: generation, modifications, wraps, condition, ' +
+  'plate or other details.';
 
 // Acepta el nombre viejo: el valor ya está en Vercel y los Secret no se pueden releer.
 const genAI = new GoogleGenerativeAI(process.env.GOOGLE_AI_KEY ?? process.env.VITE_GOOGLE_AI_KEY ?? '');

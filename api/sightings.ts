@@ -76,3 +76,25 @@ export async function POST(req: Request): Promise<Response> {
 
   return json({ ok: true }, 201);
 }
+
+// ponytail: sin login cualquiera puede borrar; el límite diario frena a quien borre en masa.
+export async function DELETE(req: Request): Promise<Response> {
+  const id = new URL(req.url).searchParams.get('id');
+  if (!id || !/^[\w-]{1,64}$/.test(id)) return json({ error: 'Auto inválido' }, 400);
+
+  const limited = await limitDaily(req, 'deletes');
+  if (limited) return limited;
+
+  try {
+    const doc = sightings.doc(id);
+    const snap = await doc.get();
+    if (!snap.exists) return json({ ok: true });
+    // Primero el auto: si falla la foto queda suelta, pero nunca un auto sin foto.
+    await doc.delete();
+    await photos.file(snap.get('photo_url')).delete({ ignoreNotFound: true }).catch((e) => console.error('DELETE photo', e));
+    return json({ ok: true });
+  } catch (e) {
+    console.error('DELETE sightings', e);
+    return json({ error: 'No se pudo borrar el auto. Intenta más tarde.' }, 500);
+  }
+}

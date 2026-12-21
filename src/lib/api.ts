@@ -30,6 +30,10 @@ export async function saveSighting(payload: SavePayload): Promise<void> {
   await call('/api/sightings', { method: 'POST', body: JSON.stringify(payload) });
 }
 
+export async function deleteSighting(id: string): Promise<void> {
+  await call(`/api/sightings?id=${encodeURIComponent(id)}`, { method: 'DELETE' });
+}
+
 export function getSightings(): Promise<Sighting[]> {
   return call('/api/sightings');
 }

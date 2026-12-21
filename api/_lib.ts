@@ -22,9 +22,9 @@ export function json(body: unknown, status = 200): Response {
   return Response.json(body, { status, headers: { 'Cache-Control': 'no-store' } });
 }
 
-const WHAT = { analysis: 'análisis', saves: 'autos guardados' };
+const WHAT = { analysis: 'análisis', saves: 'autos guardados', deletes: 'autos borrados' };
 
-// Gasta un análisis o un guardado del día; devuelve la respuesta de rechazo si no quedan.
+// Gasta un análisis, guardado o borrado del día; devuelve la respuesta de rechazo si no quedan.
 // Si el contador falla también rechaza: sin límite, cualquiera gasta la cuota y el espacio.
 // ponytail: "persona" = IP, así que un mismo wifi comparte cupo; usar login si llega a molestar.
 export async function limitDaily(req: Request, kind: keyof typeof WHAT): Promise<Response | null> {

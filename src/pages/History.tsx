@@ -86,7 +86,16 @@ export function History() {
         </div>
       </div>
 
-      {selected && <SightingDetail sighting={selected} onClose={() => setSelected(null)} />}
+      {selected && (
+        <SightingDetail
+          sighting={selected}
+          onClose={() => setSelected(null)}
+          onDeleted={() => {
+            setSightings((list) => list.filter((s) => s.id !== selected.id));
+            setSelected(null);
+          }}
+        />
+      )}
     </>
   );
 }

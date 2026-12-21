@@ -1,13 +1,34 @@
+import { useState } from 'react';
 import { ArrowLeftIcon, PinIcon } from './icons';
+import { deleteSighting } from '../lib/api';
 import { SpecList } from './SpecList';
 import type { Sighting } from '../types';
 
 interface Props {
   sighting: Sighting;
   onClose: () => void;
+  onDeleted: () => void;
 }
 
-export function SightingDetail({ sighting, onClose }: Props) {
+export function SightingDetail({ sighting, onClose, onDeleted }: Props) {
+  const [confirming, setConfirming] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function remove() {
+    if (!confirming) return setConfirming(true);
+    setDeleting(true);
+    setError(null);
+    try {
+      await deleteSighting(sighting.id);
+      onDeleted();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'No se pudo borrar el auto.');
+      setDeleting(false);
+      setConfirming(false);
+    }
+  }
+
   const date = sighting.taken_at ? new Date(sighting.taken_at) : new Date(sighting.created_at);
   const specs = sighting.specs;
   const label = [sighting.marca, sighting.modelo].filter(Boolean).join(' ') || 'Auto desconocido';
@@ -95,6 +116,22 @@ export function SightingDetail({ sighting, onClose }: Props) {
             </a>
           </section>
         )}
+
+        {error && (
+          <div className="bg-red-950/60 border border-red-800/70 rounded-xl px-4 py-3">
+            <p className="text-red-200 text-sm">{error}</p>
+          </div>
+        )}
+
+        <button
+          onClick={remove}
+          disabled={deleting}
+          className={`w-full py-3 rounded-xl text-sm font-semibold border transition-colors duration-200 disabled:opacity-60 ${
+            confirming ? 'bg-red-600 border-red-600 text-white active:bg-red-700' : 'border-red-800/70 text-red-300 active:bg-red-950/60'
+          }`}
+        >
+          {deleting ? 'Borrando…' : confirming ? 'Toca otra vez para borrar' : 'Borrar auto'}
+        </button>
       </div>
     </div>
   );

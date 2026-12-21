@@ -22,7 +22,8 @@ export async function POST(req: Request): Promise<Response> {
   if (limited) return limited;
 
   const model = genAI.getGenerativeModel({
-    model: 'gemini-2.5-flash',
+    // gemini-2.5-flash ya no se da a proyectos nuevos; los flash grandes del plan gratis responden 503 seguido.
+    model: 'gemini-3.1-flash-lite',
     systemInstruction: SYSTEM_PROMPT,
     generationConfig: { responseMimeType: 'application/json' },
   });

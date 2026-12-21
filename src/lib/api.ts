@@ -1,13 +1,34 @@
 import type { CarSpecs, Sighting, SpecsJson } from '../types';
 
+const TOKEN = 'carsnap-session';
+
+export const isLoggedIn = () => !!localStorage.getItem(TOKEN);
+
 async function call<T>(path: string, init?: RequestInit): Promise<T> {
+  const token = localStorage.getItem(TOKEN);
   const res = await fetch(path, {
     ...init,
-    headers: { 'Content-Type': 'application/json' },
+    headers: {
+      'Content-Type': 'application/json',
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
   });
   const body = await res.json().catch(() => ({}));
+  // Sesión vencida (p. ej. cambió la contraseña): de vuelta al login.
+  if (res.status === 401 && token) {
+    localStorage.removeItem(TOKEN);
+    location.reload();
+  }
   if (!res.ok) throw new Error(body.error ?? `Error ${res.status}`);
   return body as T;
+}
+
+export async function login(user: string, password: string): Promise<void> {
+  const { token } = await call<{ token: string }>('/api/login', {
+    method: 'POST',
+    body: JSON.stringify({ user, password }),
+  });
+  localStorage.setItem(TOKEN, token);
 }
 
 export function analyzeCarImage(base64: string): Promise<CarSpecs> {

@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { decodeJpeg, json, limitDaily, photos, sightings } from './_lib.js';
+import { decodeJpeg, json, limitDaily, photos, requireUser, sightings } from './_lib.js';
 
 const SPEC_KEYS = ['motor', 'transmision', 'traccion', 'carroceria', 'color', 'pais_origen', 'notas'];
 
@@ -7,7 +7,9 @@ const str = (v: unknown, max = 200) => (typeof v === 'string' ? v.slice(0, max) 
 const num = (v: unknown, min: number, max: number) =>
   typeof v === 'number' && Number.isFinite(v) && v >= min && v <= max ? v : null;
 
-export async function GET(): Promise<Response> {
+export async function GET(req: Request): Promise<Response> {
+  const denied = await requireUser(req);
+  if (denied) return denied;
   try {
     const { docs } = await sightings.orderBy('taken_at', 'desc').get();
     const expires = Date.now() + 60 * 60 * 1000;
@@ -28,6 +30,8 @@ export async function GET(): Promise<Response> {
 }
 
 export async function POST(req: Request): Promise<Response> {
+  const denied = await requireUser(req);
+  if (denied) return denied;
   const body = (await req.json().catch(() => null)) as Record<string, unknown> | null;
   if (!body) return json({ error: 'Cuerpo inválido' }, 400);
 
@@ -77,8 +81,9 @@ export async function POST(req: Request): Promise<Response> {
   return json({ ok: true }, 201);
 }
 
-// ponytail: sin login cualquiera puede borrar; el límite diario frena a quien borre en masa.
 export async function DELETE(req: Request): Promise<Response> {
+  const denied = await requireUser(req);
+  if (denied) return denied;
   const id = new URL(req.url).searchParams.get('id');
   if (!id || !/^[\w-]{1,64}$/.test(id)) return json({ error: 'Auto inválido' }, 400);
 

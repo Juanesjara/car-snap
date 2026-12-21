@@ -1,5 +1,5 @@
 // Archivos con "_" en /api no se exponen como endpoints en Vercel.
-import { createHmac } from 'node:crypto';
+import { createHash, createHmac, scryptSync, timingSafeEqual } from 'node:crypto';
 import { Firestore } from '@google-cloud/firestore';
 import { Storage } from '@google-cloud/storage';
 import { spend, type Usage } from './_limit.js';
@@ -22,7 +22,44 @@ export function json(body: unknown, status = 200): Response {
   return Response.json(body, { status, headers: { 'Cache-Control': 'no-store' } });
 }
 
-const WHAT = { analysis: 'análisis', saves: 'autos guardados', deletes: 'autos borrados' };
+// Usuarios en Firestore: users/{nombre} = { hash } (scrypt). Se crean con scripts/usuario.mjs.
+const users = db.collection('users');
+const same = (a: string, b: string) =>
+  timingSafeEqual(createHash('sha256').update(a).digest(), createHash('sha256').update(b).digest());
+// La sesión incluye el hash: si cambias la contraseña, ese usuario tiene que volver a entrar.
+const sign = (user: string, hash: string) =>
+  createHmac('sha256', account.private_key).update(`login:${user}:${hash}`).digest('hex');
+const hashOf = async (user: string): Promise<string | null> =>
+  /^[a-z0-9_-]{1,32}$/.test(user) ? ((await users.doc(user).get()).get('hash') ?? null) : null;
+
+export async function login(user: string, password: string): Promise<string | null> {
+  const hash = await hashOf(user);
+  if (!hash) return null;
+  const [salt, key] = hash.split(':');
+  const tried = scryptSync(password, Buffer.from(salt, 'hex'), 64).toString('hex');
+  return same(tried, key) ? `${user}.${sign(user, hash)}` : null;
+}
+
+export async function requireUser(req: Request): Promise<Response | null> {
+  const token = req.headers.get('authorization')?.replace(/^Bearer /, '') ?? '';
+  const dot = token.lastIndexOf('.');
+  const user = token.slice(0, dot);
+  try {
+    const hash = dot > 0 ? await hashOf(user) : null;
+    if (hash && same(token.slice(dot + 1), sign(user, hash))) return null;
+  } catch (e) {
+    console.error('requireUser', e);
+    return json({ error: 'No se pudo verificar la sesión. Intenta más tarde.' }, 503);
+  }
+  return json({ error: 'Inicia sesión.' }, 401);
+}
+
+const WHAT = {
+  analysis: 'análisis',
+  saves: 'autos guardados',
+  deletes: 'autos borrados',
+  logins: 'intentos de inicio de sesión',
+};
 
 // Gasta un análisis, guardado o borrado del día; devuelve la respuesta de rechazo si no quedan.
 // Si el contador falla también rechaza: sin límite, cualquiera gasta la cuota y el espacio.

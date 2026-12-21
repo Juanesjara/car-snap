@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { CameraIcon, GridIcon, MapIcon } from './components/icons';
 import { Capture } from './pages/Capture';
 import { History } from './pages/History';
+import { Login } from './pages/Login';
+import { isLoggedIn } from './lib/api';
 import { MapView } from './pages/MapView';
 
 type Tab = 'capture' | 'history' | 'map';
@@ -14,6 +16,9 @@ const TABS: { id: Tab; label: string; Icon: typeof CameraIcon }[] = [
 
 export function App() {
   const [tab, setTab] = useState<Tab>('capture');
+  const [loggedIn, setLoggedIn] = useState(isLoggedIn);
+
+  if (!loggedIn) return <Login onDone={() => setLoggedIn(true)} />;
 
   return (
     <div className="flex flex-col h-full bg-base">

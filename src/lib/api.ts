@@ -4,6 +4,14 @@ const TOKEN = 'carsnap-session';
 
 export const isLoggedIn = () => !!localStorage.getItem(TOKEN);
 
+// La sesión empieza con el nombre: "usuario.firma".
+export const sessionUser = () => localStorage.getItem(TOKEN)?.replace(/\.[^.]*$/, '') ?? '';
+
+export function logout() {
+  localStorage.removeItem(TOKEN);
+  location.reload();
+}
+
 async function call<T>(path: string, init?: RequestInit): Promise<T> {
   const token = localStorage.getItem(TOKEN);
   const res = await fetch(path, {

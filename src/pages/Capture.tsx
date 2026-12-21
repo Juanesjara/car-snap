@@ -4,7 +4,7 @@ import { PhotoPicker } from '../components/PhotoPicker';
 import { AnalysisResult } from '../components/AnalysisResult';
 import { ScreenHeader } from '../components/ScreenHeader';
 import { Toast } from '../components/Toast';
-import { analyzeCarImage, saveSighting } from '../lib/api';
+import { analyzeCarImage, logout, saveSighting, sessionUser } from '../lib/api';
 import { extractMetadata } from '../lib/exif';
 import { fileToJpegBase64 } from '../lib/image';
 import type { CarSpecs } from '../types';
@@ -138,7 +138,17 @@ export function Capture() {
     <div className="flex flex-col h-full overflow-y-auto">
       <ScreenHeader title={heading.title} subtitle={heading.subtitle} brand={stage === 'pick'} />
 
-      {stage === 'pick' && <PhotoPicker onPhoto={handlePhoto} />}
+      {stage === 'pick' && (
+        <>
+          <PhotoPicker onPhoto={handlePhoto} />
+          <p className="text-center text-faint text-sm px-5">
+            {sessionUser()} ·{' '}
+            <button onClick={logout} className="text-brand-400 font-medium active:text-brand-500">
+              Cerrar sesión
+            </button>
+          </p>
+        </>
+      )}
 
       {stage === 'loading' && photo && (
         <div className="flex flex-col gap-5 px-5 pb-6 animate-fade-up">
